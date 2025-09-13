@@ -1,0 +1,52 @@
+[
+  {
+    "problem": "screen flickering Windows display glitch",
+    "solution": "taskkill /F /IM explorer.exe && start explorer.exe",
+    "description": "Restarts Windows Explorer, which often fixes screen flickering issues and display problems."
+  },
+  {
+    "problem": "wifi internet connection not working network down",
+    "solution": "netsh winsock reset && ipconfig /release && ipconfig /renew",
+    "description": "Resets network stack and renews IP address to fix internet connectivity issues."
+  },
+  {
+    "problem": "computer won't boot startup issue black screen",
+    "solution": "sfc /scannow",
+    "description": "Runs System File Checker to repair corrupted system files that prevent booting."
+  },
+  {
+    "problem": "slow performance computer running slow lag",
+    "solution": "tasklist /svc && taskkill /F /IM chrome.exe",
+    "description": "Lists running processes and kills Chrome which often uses excessive memory."
+  },
+  {
+    "problem": "blue screen BSOD crash system error",
+    "solution": "chkdsk /f C:",
+    "description": "Runs disk check to fix file system errors that cause blue screen crashes."
+  },
+  {
+    "problem": "audio sound not working speakers headphones",
+    "solution": "sfc /scannow && dism /online /cleanup-image /restorehealth",
+    "description": "Repairs system files and Windows image to fix audio driver issues."
+  },
+  {
+    "problem": "USB ports not working device not recognized",
+    "solution": "devmgmt.msc",
+    "description": "Opens Device Manager to update or reinstall USB controller drivers."
+  },
+  {
+    "problem": "printer not printing offline error",
+    "solution": "net stop spooler && net start spooler",
+    "description": "Restarts the print spooler service to fix printer communication issues."
+  },
+  {
+    "problem": "keyboard keys not working stuck keys",
+    "solution": "sfc /scannow",
+    "description": "Scans and repairs system files that may affect keyboard driver functionality."
+  },
+  {
+    "problem": "mouse cursor not moving frozen touchpad",
+    "solution": "devmgmt.msc",
+    "description": "Opens Device Manager to update mouse and touchpad drivers."
+  }
+]

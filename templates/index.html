@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FixMate AI - System Issue Resolver</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --secondary-color: #1e40af;
+            --success-color: #059669;
+            --warning-color: #d97706;
+            --danger-color: #dc2626;
+            --dark-color: #1f2937;
+            --light-color: #f8fafc;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .main-container {
+            padding: 2rem 0;
+        }
+
+        .card {
+            border: none;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.95);
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            border-radius: 20px 20px 0 0 !important;
+            padding: 1.5rem;
+        }
+
+        .error-input {
+            border-radius: 15px;
+            border: 2px solid #e2e8f0;
+            padding: 1rem;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .error-input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.25rem rgba(37, 99, 235, 0.25);
+        }
+
+        .btn-analyze {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            border: none;
+            border-radius: 15px;
+            padding: 12px 30px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-analyze:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(37, 99, 235, 0.3);
+        }
+
+        .solution-card {
+            border-left: 5px solid var(--success-color);
+            background: linear-gradient(135deg, #f0f9ff, #e0f2fe);
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin: 1rem 0;
+            transition: all 0.3s ease;
+        }
+
+        .solution-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .confidence-badge {
+            border-radius: 20px;
+            padding: 0.5rem 1rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .btn-execute {
+            background: linear-gradient(135deg, var(--success-color), #047857);
+            border: none;
+            border-radius: 12px;
+            padding: 10px 25px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-execute:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(5, 150, 105, 0.3);
+        }
+
+        .loading-spinner {
+            display: none;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .toast {
+            border-radius: 15px;
+        }
+
+        .command-preview {
+            background: #1f2937;
+            color: #f9fafb;
+            border-radius: 10px;
+            padding: 1rem;
+            font-family: 'Courier New', monospace;
+            border-left: 4px solid var(--warning-color);
+        }
+
+        .health-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <!-- Health Indicator -->
+    <div class="health-indicator">
+        <i class="fas fa-robot text-primary"></i>
+        <span id="health-status" class="ms-2">AI: <span class="text-muted">Checking...</span></span>
+    </div>
+
+    <div class="container main-container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8 col-md-10">
+                <!-- Main Card -->
+                <div class="card">
+                    <div class="card-header text-center">
+                        <h1 class="mb-0">
+                            <i class="fas fa-tools me-3"></i>
+                            FixMate AI
+                        </h1>
+                        <p class="mb-0 mt-2 opacity-75">AI-Powered System Issue Resolver</p>
+                    </div>
+                    <div class="card-body p-4">
+                        <!-- Error Input Form -->
+                        <div class="mb-4">
+                            <label for="error-input" class="form-label h5">
+                                <i class="fas fa-exclamation-triangle text-warning me-2"></i>
+                                Describe Your System Issue
+                            </label>
+                            <textarea 
+                                id="error-input" 
+                                class="form-control error-input" 
+                                rows="4" 
+                                placeholder="Describe your computer problem in detail... (e.g., 'My screen keeps flickering and going black', 'WiFi won't connect', 'Computer is running very slow')"
+                            ></textarea>
+                            <div class="form-text">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Be as specific as possible for better AI matching
+                            </div>
+                        </div>
+
+                        <!-- Analyze Button -->
+                        <div class="text-center mb-4">
+                            <button id="analyze-btn" class="btn btn-primary btn-analyze btn-lg">
+                                <i class="fas fa-search me-2"></i>
+                                Analyze Issue
+                            </button>
+                            <div class="loading-spinner mt-3">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Analyzing...</span>
+                                </div>
+                                <p class="mt-2 text-muted">AI is analyzing your issue...</p>
+                            </div>
+                        </div>
+
+                        <!-- Results Section -->
+                        <div id="results-section" style="display: none;">
+                            <hr class="my-4">
+                            <h4 class="mb-3">
+                                <i class="fas fa-lightbulb text-warning me-2"></i>
+                                Suggested Solution
+                            </h4>
+                            <div id="solution-container"></div>
+                        </div>
+
+                        <!-- Execution Results -->
+                        <div id="execution-results" style="display: none;">
+                            <hr class="my-4">
+                            <h4 class="mb-3">
+                                <i class="fas fa-terminal text-success me-2"></i>
+                                Execution Results
+                            </h4>
+                            <div id="execution-container"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Example Issues Card -->
+                <div class="card mt-4">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="fas fa-question-circle text-info me-2"></i>
+                            Example Issues
+                        </h5>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <ul class="list-unstyled">
+                                    <li class="mb-2"><i class="fas fa-chevron-right text-primary me-2"></i>Screen flickering</li>
+                                    <li class="mb-2"><i class="fas fa-chevron-right text-primary me-2"></i>WiFi not working</li>
+                                    <li class="mb-2"><i class="fas fa-chevron-right text-primary me-2"></i>Computer running slow</li>
+                                </ul>
+                            </div>
+                            <div class="col-md-6">
+                                <ul class="list-unstyled">
+                                    <li class="mb-2"><i class="fas fa-chevron-right text-primary me-2"></i>Blue screen errors</li>
+                                    <li class="mb-2"><i class="fas fa-chevron-right text-primary me-2"></i>Audio not working</li>
+                                    <li class="mb-2"><i class="fas fa-chevron-right text-primary me-2"></i>USB ports not working</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div class="modal fade" id="confirmModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Confirm Command Execution
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-warning">
+                        <i class="fas fa-shield-alt me-2"></i>
+                        <strong>Security Notice:</strong> This command will be executed on the system. Make sure you understand what it does.
+                    </div>
+                    
+                    <h6>Command to Execute:</h6>
+                    <div id="command-preview" class="command-preview mb-3"></div>
+                    
+                    <h6>What this command does:</h6>
+                    <p id="command-description" class="text-muted"></p>
+                    
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="understand-checkbox">
+                        <label class="form-check-label" for="understand-checkbox">
+                            I understand what this command does and want to proceed
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-2"></i>Cancel
+                    </button>
+                    <button type="button" id="execute-confirm" class="btn btn-danger" disabled>
+                        <i class="fas fa-play me-2"></i>Execute Command
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div id="notification-toast" class="toast" role="alert">
+            <div class="toast-header">
+                <i id="toast-icon" class="fas fa-info-circle text-primary me-2"></i>
+                <strong class="me-auto" id="toast-title">Notification</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body" id="toast-message"></div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Custom JavaScript -->
+    <script>
+        let currentSolution = null;
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            checkHealth();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            // Analyze button
+            document.getElementById('analyze-btn').addEventListener('click', analyzeProblem);
+            
+            // Enter key in textarea
+            document.getElementById('error-input').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter' && e.ctrlKey) {
+                    analyzeProblem();
+                }
+            });
+
+            // Confirmation checkbox
+            document.getElementById('understand-checkbox').addEventListener('change', function() {
+                document.getElementById('execute-confirm').disabled = !this.checked;
+            });
+
+            // Execute confirmation
+            document.getElementById('execute-confirm').addEventListener('click', executeCommand);
+        }
+
+        async function checkHealth() {
+            try {
+                const response = await fetch('/health');
+                const data = await response.json();
+                const statusElement = document.getElementById('health-status');
+                
+                if (data.status === 'healthy') {
+                    statusElement.innerHTML = `AI: <span class="text-success">${data.ai_components}</span>`;
+                } else {
+                    statusElement.innerHTML = `AI: <span class="text-warning">Limited</span>`;
+                }
+            } catch (error) {
+                document.getElementById('health-status').innerHTML = `AI: <span class="text-danger">Offline</span>`;
+            }
+        }
+
+        async function analyzeProblem() {
+            const errorText = document.getElementById('error-input').value.trim();
+            
+            if (!errorText) {
+                showToast('Please describe your system issue first', 'warning', 'fas fa-exclamation-triangle');
+                return;
+            }
+
+            // Show loading
+            toggleLoading(true);
+            hideResults();
+
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ error: errorText })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    currentSolution = data.match;
+                    displaySolution(data);
+                    showToast('Solution found successfully!', 'success', 'fas fa-check-circle');
+                } else {
+                    showToast(data.error || 'No matching solution found', 'danger', 'fas fa-times-circle');
+                }
+            } catch (error) {
+                showToast('Error analyzing problem: ' + error.message, 'danger', 'fas fa-exclamation-triangle');
+            } finally {
+                toggleLoading(false);
+            }
+        }
+
+        function displaySolution(data) {
+            const container = document.getElementById('solution-container');
+            const confidence = Math.round(data.confidence * 100);
+            
+            let confidenceClass = 'bg-success';
+            let confidenceIcon = 'fas fa-check-circle';
+            
+            if (confidence < 30) {
+                confidenceClass = 'bg-danger';
+                confidenceIcon = 'fas fa-times-circle';
+            } else if (confidence < 70) {
+                confidenceClass = 'bg-warning text-dark';
+                confidenceIcon = 'fas fa-exclamation-triangle';
+            }
+
+            container.innerHTML = `
+                <div class="solution-card fade-in">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <h5 class="text-success mb-0">
+                            <i class="fas fa-wrench me-2"></i>
+                            ${data.match.problem}
+                        </h5>
+                        <span class="confidence-badge ${confidenceClass}">
+                            <i class="${confidenceIcon} me-1"></i>
+                            ${confidence}% Match
+                        </span>
+                    </div>
+                    
+                    <p class="text-muted mb-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        ${data.match.description}
+                    </p>
+                    
+                    <div class="command-preview mb-3">
+                        <strong>Command:</strong> ${data.match.solution}
+                    </div>
+                    
+                    <div class="text-center">
+                        <button class="btn btn-success btn-execute" onclick="showConfirmModal()">
+                            <i class="fas fa-play me-2"></i>
+                            Execute Solution
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('results-section').style.display = 'block';
+            document.getElementById('results-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function showConfirmModal() {
+            if (!currentSolution) return;
+
+            document.getElementById('command-preview').textContent = currentSolution.solution;
+            document.getElementById('command-description').textContent = currentSolution.description;
+            document.getElementById('understand-checkbox').checked = false;
+            document.getElementById('execute-confirm').disabled = true;
+
+            const modal = new bootstrap.Modal(document.getElementById('confirmModal'));
+            modal.show();
+        }
+
+        async function executeCommand() {
+            if (!currentSolution) return;
+
+            const modal = bootstrap.Modal.getInstance(document.getElementById('confirmModal'));
+            modal.hide();
+
+            showToast('Executing command...', 'info', 'fas fa-spinner fa-spin');
+
+            try {
+                const response = await fetch('/execute', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ command: currentSolution.solution })
+                });
+
+                const data = await response.json();
+                displayExecutionResults(data);
+
+                if (data.success) {
+                    showToast('Command executed successfully!', 'success', 'fas fa-check-circle');
+                } else {
+                    showToast('Command execution failed', 'danger', 'fas fa-times-circle');
+                }
+            } catch (error) {
+                showToast('Error executing command: ' + error.message, 'danger', 'fas fa-exclamation-triangle');
+            }
+        }
+
+        function displayExecutionResults(data) {
+            const container = document.getElementById('execution-container');
+            
+            let statusClass = data.success ? 'text-success' : 'text-danger';
+            let statusIcon = data.success ? 'fas fa-check-circle' : 'fas fa-times-circle';
+            
+            container.innerHTML = `
+                <div class="card fade-in">
+                    <div class="card-body">
+                        <h6 class="${statusClass}">
+                            <i class="${statusIcon} me-2"></i>
+                            ${data.success ? 'Command Executed Successfully' : 'Command Failed'}
+                        </h6>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <strong>Command:</strong>
+                                <div class="command-preview mt-2">${data.command}</div>
+                            </div>
+                            <div class="col-md-6">
+                                <strong>Return Code:</strong>
+                                <span class="badge ${data.return_code === 0 ? 'bg-success' : 'bg-danger'} ms-2">
+                                    ${data.return_code}
+                                </span>
+                            </div>
+                        </div>
+                        
+                        ${data.output ? `
+                            <div class="mt-3">
+                                <strong>Output:</strong>
+                                <pre class="bg-light p-3 rounded mt-2">${data.output}</pre>
+                            </div>
+                        ` : ''}
+                        
+                        ${data.error ? `
+                            <div class="mt-3">
+                                <strong>Error:</strong>
+                                <pre class="bg-danger text-white p-3 rounded mt-2">${data.error}</pre>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('execution-results').style.display = 'block';
+            document.getElementById('execution-results').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function toggleLoading(show) {
+            const button = document.getElementById('analyze-btn');
+            const spinner = document.querySelector('.loading-spinner');
+            
+            if (show) {
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Analyzing...';
+                spinner.style.display = 'block';
+            } else {
+                button.disabled = false;
+                button.innerHTML = '<i class="fas fa-search me-2"></i>Analyze Issue';
+                spinner.style.display = 'none';
+            }
+        }
+
+        function hideResults() {
+            document.getElementById('results-section').style.display = 'none';
+            document.getElementById('execution-results').style.display = 'none';
+        }
+
+        function showToast(message, type, icon) {
+            const toast = document.getElementById('notification-toast');
+            const toastIcon = document.getElementById('toast-icon');
+            const toastTitle = document.getElementById('toast-title');
+            const toastMessage = document.getElementById('toast-message');
+            
+            // Set icon and colors based on type
+            const typeConfig = {
+                success: { title: 'Success', class: 'text-success' },
+                warning: { title: 'Warning', class: 'text-warning' },
+                danger: { title: 'Error', class: 'text-danger' },
+                info: { title: 'Info', class: 'text-info' }
+            };
+            
+            const config = typeConfig[type] || typeConfig.info;
+            
+            toastIcon.className = `${icon} ${config.class} me-2`;
+            toastTitle.textContent = config.title;
+            toastMessage.textContent = message;
+            
+            const bsToast = new bootstrap.Toast(toast);
+            bsToast.show();
+        }
+    </script>
+</body>
+</html>
