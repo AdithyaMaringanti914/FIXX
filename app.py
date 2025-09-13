@@ -199,6 +199,21 @@ def find_best_match(user_error, issues):
     
     return best_match, best_score
 
+def get_confidence_display(confidence):
+    """Convert confidence score to user-friendly display"""
+    if confidence >= 0.9:
+        return "> 90%"
+    elif confidence >= 0.8:
+        return "> 80%"
+    elif confidence >= 0.7:
+        return "> 70%"
+    elif confidence >= 0.6:
+        return "> 60%"
+    elif confidence >= 0.5:
+        return "> 50%"
+    else:
+        return "Low Confidence"
+
 @app.route('/')
 def index():
     """Homepage with error input form"""
@@ -223,11 +238,18 @@ def analyze_error():
         if best_match is None or confidence < 0.1:
             return jsonify({'error': 'No matching solution found'}), 404
         
+        # Store the command in session for execution but don't expose it
+        from flask import session
+        session['pending_command'] = best_match['solution']
+        session['pending_description'] = best_match['description']
+        
         return jsonify({
             'success': True,
-            'match': best_match,
-            'confidence': float(confidence),
-            'user_error': user_error
+            'problem': best_match['problem'],
+            'description': best_match['description'],
+            'confidence_display': get_confidence_display(confidence),
+            'user_error': user_error,
+            'solution_available': True
         })
         
     except Exception as e:
@@ -237,11 +259,14 @@ def analyze_error():
 def execute_command():
     """Simulate command execution safely - NEVER actually executes system commands"""
     try:
-        data = request.get_json()
-        command = data.get('command', '').strip()
+        from flask import session
+        
+        # Get the command from session instead of user input
+        command = session.get('pending_command', '')
+        description = session.get('pending_description', '')
         
         if not command:
-            return jsonify({'error': 'No command provided'}), 400
+            return jsonify({'error': 'No pending command found. Please analyze an issue first.'}), 400
         
         # Log the command for debugging purposes only
         print(f"Command simulation requested: {command}")

@@ -255,27 +255,27 @@
             <div class="modal-content">
                 <div class="modal-header bg-warning text-dark">
                     <h5 class="modal-title">
-                        <i class="fas fa-exclamation-triangle me-2"></i>
-                        Confirm Command Execution
+                        <i class="fas fa-magic me-2"></i>
+                        Apply Solution
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="alert alert-warning">
-                        <i class="fas fa-shield-alt me-2"></i>
-                        <strong>Security Notice:</strong> This command will be executed on the system. Make sure you understand what it does.
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Solution Ready:</strong> Our AI has prepared a solution to help fix your issue.
                     </div>
                     
-                    <h6>Command to Execute:</h6>
+                    <h6>Solution Summary:</h6>
                     <div id="command-preview" class="command-preview mb-3"></div>
                     
-                    <h6>What this command does:</h6>
+                    <h6>What this will do:</h6>
                     <p id="command-description" class="text-muted"></p>
                     
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="understand-checkbox">
                         <label class="form-check-label" for="understand-checkbox">
-                            I understand what this command does and want to proceed
+                            I want to apply this solution to fix my issue
                         </label>
                     </div>
                 </div>
@@ -283,8 +283,8 @@
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                         <i class="fas fa-times me-2"></i>Cancel
                     </button>
-                    <button type="button" id="execute-confirm" class="btn btn-danger" disabled>
-                        <i class="fas fa-play me-2"></i>Execute Command
+                    <button type="button" id="execute-confirm" class="btn btn-success" disabled>
+                        <i class="fas fa-magic me-2"></i>Apply Solution
                     </button>
                 </div>
             </div>
@@ -376,7 +376,7 @@
                 const data = await response.json();
 
                 if (data.success) {
-                    currentSolution = data.match;
+                    currentSolution = data;
                     displaySolution(data);
                     showToast('Solution found successfully!', 'success', 'fas fa-check-circle');
                 } else {
@@ -391,15 +391,14 @@
 
         function displaySolution(data) {
             const container = document.getElementById('solution-container');
-            const confidence = Math.round(data.confidence * 100);
             
             let confidenceClass = 'bg-success';
             let confidenceIcon = 'fas fa-check-circle';
             
-            if (confidence < 30) {
+            if (data.confidence_display === 'Low Confidence') {
                 confidenceClass = 'bg-danger';
                 confidenceIcon = 'fas fa-times-circle';
-            } else if (confidence < 70) {
+            } else if (data.confidence_display === '> 50%' || data.confidence_display === '> 60%') {
                 confidenceClass = 'bg-warning text-dark';
                 confidenceIcon = 'fas fa-exclamation-triangle';
             }
@@ -408,28 +407,28 @@
                 <div class="solution-card fade-in">
                     <div class="d-flex justify-content-between align-items-start mb-3">
                         <h5 class="text-success mb-0">
-                            <i class="fas fa-wrench me-2"></i>
-                            ${data.match.problem}
+                            <i class="fas fa-lightbulb me-2"></i>
+                            Solution Found!
                         </h5>
                         <span class="confidence-badge ${confidenceClass}">
                             <i class="${confidenceIcon} me-1"></i>
-                            ${confidence}% Match
+                            ${data.confidence_display} Match
                         </span>
                     </div>
                     
                     <p class="text-muted mb-3">
-                        <i class="fas fa-info-circle me-2"></i>
-                        ${data.match.description}
+                        <strong>Problem:</strong> ${data.problem}
                     </p>
                     
-                    <div class="command-preview mb-3">
-                        <strong>Command:</strong> ${data.match.solution}
-                    </div>
+                    <p class="text-muted mb-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>What we can do:</strong> ${data.description}
+                    </p>
                     
                     <div class="text-center">
                         <button class="btn btn-success btn-execute" onclick="showConfirmModal()">
-                            <i class="fas fa-play me-2"></i>
-                            Execute Solution
+                            <i class="fas fa-magic me-2"></i>
+                            Apply Solution
                         </button>
                     </div>
                 </div>
@@ -442,7 +441,7 @@
         function showConfirmModal() {
             if (!currentSolution) return;
 
-            document.getElementById('command-preview').textContent = currentSolution.solution;
+            document.getElementById('command-preview').textContent = "Our AI has found a solution that can help fix your issue.";
             document.getElementById('command-description').textContent = currentSolution.description;
             document.getElementById('understand-checkbox').checked = false;
             document.getElementById('execute-confirm').disabled = true;
@@ -457,7 +456,7 @@
             const modal = bootstrap.Modal.getInstance(document.getElementById('confirmModal'));
             modal.hide();
 
-            showToast('Executing command...', 'info', 'fas fa-spinner fa-spin');
+            showToast('Applying solution...', 'info', 'fas fa-spinner fa-spin');
 
             try {
                 const response = await fetch('/execute', {
@@ -465,16 +464,16 @@
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ command: currentSolution.solution })
+                    body: JSON.stringify({})
                 });
 
                 const data = await response.json();
                 displayExecutionResults(data);
 
                 if (data.success) {
-                    showToast('Command executed successfully!', 'success', 'fas fa-check-circle');
+                    showToast('Solution applied successfully!', 'success', 'fas fa-check-circle');
                 } else {
-                    showToast('Command execution failed', 'danger', 'fas fa-times-circle');
+                    showToast('Solution application failed', 'danger', 'fas fa-times-circle');
                 }
             } catch (error) {
                 showToast('Error executing command: ' + error.message, 'danger', 'fas fa-exclamation-triangle');
