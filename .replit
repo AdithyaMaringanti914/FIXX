@@ -16,15 +16,15 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "FixMate AI Server"
+args = "FixMate AI Multi-Interface"
 
 [[workflows.workflow]]
-name = "FixMate AI Server"
+name = "FixMate AI Multi-Interface"
 author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python app.py"
+args = "python main.py --web"
 waitForPort = 5000
 
 [workflows.workflow.metadata]
@@ -33,3 +33,7 @@ outputType = "webview"
 [[ports]]
 localPort = 5000
 externalPort = 80
+
+[[ports]]
+localPort = 39131
+externalPort = 3000
