@@ -52,7 +52,10 @@ def create_app():
         return session['csrf_token']
     
     def validate_csrf_token(token):
-        """Validate CSRF token"""
+        """Validate CSRF token from header or body"""
+        if not token:
+            # Try to get token from header if not provided
+            token = request.headers.get('X-CSRFToken')
         return token and session.get('csrf_token') == token
     
     # Configure logging
@@ -77,8 +80,10 @@ def create_app():
         try:
             data = request.get_json()
             
-            # SECURITY: Validate CSRF token
+            # SECURITY: Validate CSRF token (check body first, then header)
             csrf_token = data.get('csrf_token') if data else None
+            if not csrf_token:
+                csrf_token = request.headers.get('X-CSRFToken')
             if not validate_csrf_token(csrf_token):
                 task_logger.log("Invalid CSRF token in analyze request", level="WARNING", category="SECURITY")
                 return jsonify({'error': 'Invalid security token. Please refresh the page.'}), 403
@@ -119,9 +124,11 @@ def create_app():
     def execute_command():
         """Execute solution with enhanced safety"""
         try:
-            # SECURITY: Validate CSRF token
+            # SECURITY: Validate CSRF token (check body first, then header)
             data = request.get_json() or {}
             csrf_token = data.get('csrf_token')
+            if not csrf_token:
+                csrf_token = request.headers.get('X-CSRFToken')
             if not validate_csrf_token(csrf_token):
                 task_logger.log("Invalid CSRF token in execute request", level="WARNING", category="SECURITY")
                 return jsonify({'error': 'Invalid security token. Please refresh the page.'}), 403

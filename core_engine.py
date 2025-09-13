@@ -400,7 +400,7 @@ class FixMateEngine:
             }
             
     def execute_solution(self):
-        """Execute the current solution safely"""
+        """Execute the current solution with actual command execution"""
         
         if not self.current_solution:
             self.task_logger.log("No solution available for execution", level="ERROR", category="EXECUTION")
@@ -413,38 +413,84 @@ class FixMateEngine:
         description = self.current_solution['description']
         
         self.task_logger.log(f"Executing solution: {description}", category="EXECUTION")
+        self.task_logger.log(f"Running command: {command}", category="EXECUTION")
         
-        # Safe simulation of command execution
-        simulated_outputs = {
-            'taskkill /F /IM explorer.exe && start explorer.exe': 
-                'SUCCESS: Terminated process "explorer.exe".\nSUCCESS: Started process "explorer.exe".',
-            'netsh winsock reset && ipconfig /release && ipconfig /renew': 
-                'Successfully reset the Winsock Catalog.\nIP Address successfully renewed.',
-            'tasklist /svc && taskkill /F /IM chrome.exe': 
-                'Image Name                     PID Services\nchrome.exe                    1234 N/A\nSUCCESS: Terminated process "chrome.exe".',
-            'sfc /scannow': 
-                'Windows Resource Protection found corrupt files and successfully repaired them.',
-            'chkdsk /f C:': 
-                'File system verification is complete. No errors found.'
-        }
-        
-        # Generate appropriate output
-        if command in simulated_outputs:
-            output = simulated_outputs[command]
-        else:
-            output = f'[SIMULATED] Command executed successfully.\n\nCommand: {command}\nDescription: {description}\n\nThis is a secure demo environment.'
+        try:
+            # Import subprocess for actual command execution
+            import subprocess
+            import platform
             
-        result = {
-            'success': True,
-            'output': output,
-            'error': '',
-            'return_code': 0,
-            'command': command,
-            'simulation_mode': True
-        }
-        
-        self.task_logger.log("Solution executed successfully", category="EXECUTION")
-        return result
+            # Check if we're on Windows (where most of these commands are designed for)
+            is_windows = platform.system().lower() == 'windows'
+            
+            if is_windows:
+                # Execute actual command on Windows
+                result = subprocess.run(
+                    command,
+                    shell=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=30  # 30 second timeout for safety
+                )
+                
+                output = result.stdout
+                error = result.stderr
+                return_code = result.returncode
+                
+                if return_code == 0:
+                    self.task_logger.log("Command executed successfully", category="EXECUTION")
+                    return {
+                        'success': True,
+                        'output': output or "Command completed successfully.",
+                        'error': error,
+                        'return_code': return_code,
+                        'command': command,
+                        'simulation_mode': False
+                    }
+                else:
+                    self.task_logger.log(f"Command failed with return code {return_code}", level="ERROR", category="EXECUTION")
+                    return {
+                        'success': False,
+                        'output': output,
+                        'error': error or f"Command failed with return code {return_code}",
+                        'return_code': return_code,
+                        'command': command,
+                        'simulation_mode': False
+                    }
+            else:
+                # For non-Windows systems, provide informative message
+                self.task_logger.log("Windows commands detected on non-Windows system", level="WARNING", category="EXECUTION")
+                return {
+                    'success': False,
+                    'output': '',
+                    'error': f'This command is designed for Windows systems: {command}\nCurrent system: {platform.system()}\nPlease run this on a Windows computer.',
+                    'return_code': 1,
+                    'command': command,
+                    'simulation_mode': False
+                }
+                
+        except subprocess.TimeoutExpired:
+            error_msg = "Command timed out after 30 seconds"
+            self.task_logger.log(error_msg, level="ERROR", category="EXECUTION")
+            return {
+                'success': False,
+                'output': '',
+                'error': error_msg,
+                'return_code': 124,
+                'command': command,
+                'simulation_mode': False
+            }
+        except Exception as e:
+            error_msg = f"Failed to execute command: {str(e)}"
+            self.task_logger.log(error_msg, level="ERROR", category="EXECUTION")
+            return {
+                'success': False,
+                'output': '',
+                'error': error_msg,
+                'return_code': 1,
+                'command': command,
+                'simulation_mode': False
+            }
         
     def get_system_stats(self):
         """Get system and engine statistics"""

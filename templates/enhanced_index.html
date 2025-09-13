@@ -419,9 +419,17 @@ Examples:
             showLoading('AI is analyzing your issue...');
             
             try {
+                // Get CSRF token first
+                const csrfResponse = await fetch('/csrf-token');
+                const csrfData = await csrfResponse.json();
+                const csrfToken = csrfData.csrf_token;
+
                 const response = await fetch('/analyze', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
                     body: JSON.stringify({ error: errorText })
                 });
 
@@ -510,9 +518,17 @@ Examples:
             showLoading('Applying solution...');
 
             try {
+                // Get CSRF token first
+                const csrfResponse = await fetch('/csrf-token');
+                const csrfData = await csrfResponse.json();
+                const csrfToken = csrfData.csrf_token;
+
                 const response = await fetch('/execute', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
                     body: JSON.stringify({})
                 });
 

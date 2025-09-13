@@ -132,9 +132,12 @@ class FixMateUI:
         # Error input textbox
         self.error_input = ctk.CTkTextbox(
             input_frame, 
-            height=120,
-            placeholder_text="Describe your computer problem in detail...\n\nExamples:\n• My screen keeps flickering\n• WiFi won't connect\n• Computer is running very slow"
+            height=120
         )
+        # Insert placeholder text manually since placeholder_text isn't supported
+        placeholder_text = "Describe your computer problem in detail...\n\nExamples:\n• My screen keeps flickering\n• WiFi won't connect\n• Computer is running very slow"
+        self.error_input.insert("0.0", placeholder_text)
+        self.error_input.configure(text_color=("gray60", "gray40"))
         self.error_input.grid(row=1, column=0, sticky="ew", padx=15, pady=10)
         
         # Analyze button
