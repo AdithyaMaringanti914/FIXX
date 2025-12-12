@@ -197,6 +197,11 @@ class FixMateEngine:
         self.task_logger = TaskLogger()
         self.cache = EnhancedCache()
         self.current_solution = None
+        self.current_issue = None
+        # Vectorizer-related attributes (initialized lazily)
+        self.vectorizer = None
+        self.issue_matrix = None
+        self.issue_texts = None
         
         # Load issues database
         self.issues = self.load_issues_database()
@@ -228,18 +233,30 @@ class FixMateEngine:
             default_issues = [
                 {
                     "problem": "screen flickering Windows display glitch",
-                    "solution": "taskkill /F /IM explorer.exe && start explorer.exe",
-                    "description": "Restarts Windows Explorer to fix display issues."
+                    "solutions": [
+                        {
+                            "command": "taskkill /F /IM explorer.exe && start explorer.exe",
+                            "description": "Restart Windows Explorer to fix display issues."
+                        }
+                    ]
                 },
                 {
                     "problem": "wifi internet connection not working network down",
-                    "solution": "netsh winsock reset && ipconfig /release && ipconfig /renew",
-                    "description": "Resets network stack and renews IP address."
+                    "solutions": [
+                        {
+                            "command": "netsh winsock reset && ipconfig /release && ipconfig /renew",
+                            "description": "Reset network stack and renew IP address."
+                        }
+                    ]
                 },
                 {
                     "problem": "computer running slow performance lag",
-                    "solution": "tasklist /svc && taskkill /F /IM chrome.exe",
-                    "description": "Lists processes and terminates memory-heavy Chrome."
+                    "solutions": [
+                        {
+                            "command": "tasklist /svc && taskkill /F /IM chrome.exe",
+                            "description": "List processes and terminate memory-heavy Chrome."
+                        }
+                    ]
                 }
             ]
             
@@ -260,6 +277,74 @@ class FixMateEngine:
                 self.cache.set(cache_key, embedding.tolist(), ttl=86400)  # Cache for 24 hours
                 
         self.task_logger.log(f"Embeddings cached for {len(self.issues)} issues", category="AI")
+        
+        # Build TF-IDF vectorizer for robust matching
+        try:
+            self._build_vectorizer()
+            self.task_logger.log("TF-IDF vectorizer ready", category="AI")
+        except Exception as e:
+            self.task_logger.log(f"Vectorizer build failed: {e}", level="WARNING", category="AI")
+
+    def _normalize_text(self, text: str) -> str:
+        """Normalize text by lowercasing and expanding common synonyms.
+        This improves recall for phrases like 'sound' → 'audio', 'net' → 'network', etc.
+        """
+        import re
+        text = text.lower()
+        text = re.sub(r"[^a-z0-9\s]", " ", text)
+        
+        # Simple synonym/alias replacements
+        synonyms = {
+            "bsod": "blue screen",
+            "crash": "blue screen error",
+            "net": "network",
+            "wifi": "wi fi",
+            "internet": "network",
+            "sound": "audio",
+            "speaker": "audio",
+            "speakers": "audio",
+            "headphone": "headphones",
+            "mic": "microphone",
+            "boot": "startup",
+            "start up": "startup",
+            "gpu": "graphics",
+            "screen": "display",
+            "mouse": "pointer",
+            "touchpad": "pointer",
+            "kb": "keyboard",
+            "update": "windows update",
+            "usb": "usb port",
+        }
+        for k, v in synonyms.items():
+            text = re.sub(rf"\b{k}\b", v, text)
+        
+        return text
+
+    def _build_vectorizer(self):
+        """Build TF-IDF vectorizer and issue matrix from the issues database."""
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        
+        # Collect issue texts (problem + solution descriptions) for richer context
+        self.issue_texts = []
+        for issue in self.issues:
+            problem = issue.get("problem", "")
+            # Combine descriptions if available
+            descs = []
+            for sol in issue.get("solutions", []):
+                d = sol.get("description", "")
+                if d:
+                    descs.append(d)
+            combined = problem + " " + " ".join(descs)
+            self.issue_texts.append(self._normalize_text(combined))
+        
+        # Configure vectorizer for short tech phrases
+        self.vectorizer = TfidfVectorizer(
+            ngram_range=(1, 2),
+            stop_words="english",
+            min_df=1,
+            max_features=5000,
+        )
+        self.issue_matrix = self.vectorizer.fit_transform(self.issue_texts)
         
     def get_embedding(self, text, vector_size=50):
         """Get enhanced semantic embedding with caching"""
@@ -319,7 +404,29 @@ class FixMateEngine:
         if not user_error.strip():
             return None, 0.0
             
+        # Prefer TF-IDF vectorizer if available for consistent feature space
+        best_match = None
+        best_score = 0.0
+        
+        if self.vectorizer is not None and self.issue_matrix is not None:
+            try:
+                normalized = self._normalize_text(user_error)
+                user_vec = self.vectorizer.transform([normalized])
+                # Compute cosine similarity against all issues at once
+                sims = cosine_similarity(user_vec, self.issue_matrix)[0]
+                idx = int(np.argmax(sims))
+                best_score = float(sims[idx])
+                best_match = self.issues[idx]
+                self.task_logger.log(f"TF-IDF match score: {best_score:.3f}", category="AI")
+                return best_match, best_score
+            except Exception as e:
+                self.task_logger.log(f"TF-IDF matching failed: {e}", level="WARNING", category="AI")
+                # Fallback below
+        
+        # Fallback to legacy embedding-based similarity
         user_embedding = self.get_embedding(user_error)
+        
+        
         best_match = None
         best_score = 0.0
         
@@ -376,16 +483,44 @@ class FixMateEngine:
                     'error': 'No matching solution found. Try describing your issue differently.'
                 }
                 
-            # Store current solution for execution
-            self.current_solution = best_match
+            # Normalize issue structure to ensure solutions list exists
+            solutions = best_match.get('solutions')
+            if not solutions and 'solution' in best_match:
+                # Backward compatibility: single-field solution
+                solutions = [{
+                    'command': best_match['solution'],
+                    'description': best_match.get('description', 'Auto-selected fix')
+                }]
+                best_match['solutions'] = solutions
+                # Remove old keys to avoid confusion
+                best_match.pop('solution', None)
+                best_match.pop('description', None)
+
+            # Store current issue and default solution (first)
+            self.current_issue = best_match
+            selected = solutions[0] if solutions else {'command': '', 'description': 'No solution available'}
+            self.current_solution = {
+                'command': selected.get('command', ''),
+                'description': selected.get('description', 'Selected fix'),
+                'problem': best_match.get('problem', '')
+            }
             
             result = {
                 'success': True,
                 'problem': best_match['problem'],
-                'description': best_match['description'],
                 'confidence_display': self.get_confidence_display(confidence),
+                'confidence': float(confidence),
                 'user_error': user_error,
-                'solution_available': True
+                'solution_available': True,
+                'solutions': [
+                    {
+                        'id': i,
+                        'command': s.get('command', ''),
+                        'description': s.get('description', '')
+                    }
+                    for i, s in enumerate(solutions or [])
+                ],
+                'solution_count': len(solutions or [])
             }
             
             self.task_logger.log(f"Solution found: {result['confidence_display']}", category="AI")
@@ -409,8 +544,8 @@ class FixMateEngine:
                 'error': 'No solution available. Please analyze an issue first.'
             }
             
-        command = self.current_solution['solution']
-        description = self.current_solution['description']
+        command = self.current_solution.get('command', '')
+        description = self.current_solution.get('description', '')
         
         self.task_logger.log(f"Executing solution: {description}", category="EXECUTION")
         self.task_logger.log(f"Running command: {command}", category="EXECUTION")
@@ -419,11 +554,144 @@ class FixMateEngine:
             # Import subprocess for actual command execution
             import subprocess
             import platform
+            import ctypes
+            import sys
             
             # Check if we're on Windows (where most of these commands are designed for)
             is_windows = platform.system().lower() == 'windows'
             
             if is_windows:
+                # Check for commands that typically require Administrator rights
+                admin_required_tokens = {"sfc", "dism", "netsh", "chkdsk", "sc ", "reg "}
+                requires_admin = any(tok in command.lower() for tok in admin_required_tokens)
+                is_admin = False
+                try:
+                    is_admin = bool(ctypes.windll.shell32.IsUserAnAdmin())
+                except Exception:
+                    is_admin = False
+
+                if requires_admin and not is_admin:
+                    # Attempt dynamic elevation via UAC and run the command in an elevated helper
+                    try:
+                        from pathlib import Path
+                        import tempfile
+                        import base64
+                        import json
+                        import time
+
+                        runner = Path(__file__).parent / "elevated_runner.py"
+                        if not runner.exists():
+                            msg = (
+                                "Administrator privileges are required for this fix, and dynamic elevation helper "
+                                "is missing. Please relaunch FixMate as Administrator."
+                            )
+                            self.task_logger.log(msg, level="ERROR", category="EXECUTION")
+                            return {
+                                'success': False,
+                                'output': '',
+                                'error': msg,
+                                'return_code': 1,
+                                'command': command,
+                                'simulation_mode': False
+                            }
+
+                        out_path = Path(tempfile.gettempdir()) / f"fixmate_elevated_{int(time.time())}.json"
+                        cmd64 = base64.b64encode(command.encode('utf-8')).decode('ascii')
+                        params = f'"{str(runner)}" --cmd64 "{cmd64}" --out "{str(out_path)}" --timeout 60'
+
+                        self.task_logger.log(
+                            "Admin rights required. Prompting for elevation (UAC)...",
+                            category="EXECUTION",
+                        )
+                        rc = ctypes.windll.shell32.ShellExecuteW(
+                            None,
+                            "runas",
+                            sys.executable,
+                            params,
+                            None,
+                            1,
+                        )
+
+                        if rc <= 32:
+                            msg = (
+                                "Failed to prompt for Administrator permission. Please accept UAC or "
+                                "relaunch FixMate as Administrator."
+                            )
+                            self.task_logger.log(msg, level="ERROR", category="EXECUTION")
+                            return {
+                                'success': False,
+                                'output': '',
+                                'error': msg,
+                                'return_code': 1,
+                                'command': command,
+                                'simulation_mode': False
+                            }
+
+                        # Wait for elevated runner to write output
+                        deadline = time.time() + 75
+                        while time.time() < deadline:
+                            if out_path.exists():
+                                try:
+                                    data = json.loads(out_path.read_text(encoding='utf-8'))
+                                    # Clean up temp file
+                                    try:
+                                        out_path.unlink(missing_ok=True)
+                                    except Exception:
+                                        pass
+                                    # Mirror result to caller
+                                    if data.get('success'):
+                                        self.task_logger.log("Elevated command executed successfully", category="EXECUTION")
+                                        return {
+                                            'success': True,
+                                            'output': data.get('output', '') or "Command completed successfully.",
+                                            'error': data.get('error', ''),
+                                            'return_code': data.get('return_code', 0),
+                                            'command': command,
+                                            'simulation_mode': False
+                                        }
+                                    else:
+                                        self.task_logger.log(
+                                            f"Elevated command failed with return code {data.get('return_code')}",
+                                            level="ERROR",
+                                            category="EXECUTION",
+                                        )
+                                        return {
+                                            'success': False,
+                                            'output': data.get('output', ''),
+                                            'error': data.get('error', '') or f"Command failed with return code {data.get('return_code')}",
+                                            'return_code': data.get('return_code', 1),
+                                            'command': command,
+                                            'simulation_mode': False
+                                        }
+                                except Exception:
+                                    # If file exists but not yet fully written, wait a bit
+                                    pass
+                            time.sleep(0.5)
+
+                        msg = (
+                            "Elevation started but no output was produced in time. "
+                            "Please confirm the UAC prompt and try again."
+                        )
+                        self.task_logger.log(msg, level="ERROR", category="EXECUTION")
+                        return {
+                            'success': False,
+                            'output': '',
+                            'error': msg,
+                            'return_code': 1,
+                            'command': command,
+                            'simulation_mode': False
+                        }
+                    except Exception as e:
+                        msg = f"Dynamic elevation failed: {e}"
+                        self.task_logger.log(msg, level="ERROR", category="EXECUTION")
+                        return {
+                            'success': False,
+                            'output': '',
+                            'error': msg,
+                            'return_code': 1,
+                            'command': command,
+                            'simulation_mode': False
+                        }
                 # Execute actual command on Windows
                 result = subprocess.run(
                     command,
@@ -490,6 +758,77 @@ class FixMateEngine:
                 'return_code': 1,
                 'command': command,
                 'simulation_mode': False
+            }
+
+    def execute_all_solutions(self):
+        """Execute all solutions for the current matched issue sequentially."""
+        if not self.current_issue or 'solutions' not in self.current_issue:
+            self.task_logger.log("No issue/solutions to execute", level="ERROR", category="EXECUTION")
+            return {
+                'success': False,
+                'error': 'No solutions available. Analyze an issue first.',
+                'results': []
+            }
+
+        results = []
+        overall_success = True
+        for i, sol in enumerate(self.current_issue['solutions']):
+            self.current_solution = {
+                'command': sol.get('command', ''),
+                'description': sol.get('description', ''),
+                'problem': self.current_issue.get('problem', '')
+            }
+            result = self.execute_solution()
+            result['solution_id'] = i
+            results.append(result)
+            if not result.get('success'):
+                overall_success = False
+
+        return {
+            'success': overall_success,
+            'results': results,
+            'problem': self.current_issue.get('problem', '')
+        }
+
+    def autopilot_fix(self, user_error=None, run_all=True):
+        """Analyze and automatically apply fixes.
+
+        - If user_error is provided, analyze and execute fixes for that input.
+        - If run_all is True, executes all steps; otherwise executes the selected step.
+        Returns a structured result with analysis and execution outcomes.
+        """
+        try:
+            if user_error:
+                analysis = self.analyze_issue(user_error)
+                if not analysis.get('success'):
+                    return {
+                        'success': False,
+                        'error': 'Analysis failed; no matching issue',
+                        'analysis': analysis
+                    }
+            else:
+                # If no error provided, ensure there is a current issue
+                if not self.current_issue:
+                    return {
+                        'success': False,
+                        'error': 'No issue analyzed. Provide an error or analyze first.'
+                    }
+
+            execution = self.execute_all_solutions() if run_all else self.execute_solution()
+            return {
+                'success': execution.get('success', False),
+                'analysis': {
+                    'problem': self.current_issue.get('problem', ''),
+                    'solution_count': len(self.current_issue.get('solutions', []))
+                },
+                'execution': execution
+            }
+        except Exception as e:
+            err = f"Autopilot failed: {e}"
+            self.task_logger.log(err, level="ERROR", category="EXECUTION")
+            return {
+                'success': False,
+                'error': err
             }
         
     def get_system_stats(self):

@@ -1,0 +1,38 @@
+[
+  {
+    "issue_class": "zoom_keeps_logging_me_out",
+    "title": "zoom keeps logging me out",
+    "patterns": [
+      "zoom",
+      "zoom keeps logging me out"
+    ],
+    "steps": [
+      {
+        "id": "a28fa0383029",
+        "label": "Open Task Manager",
+        "kind": "python_tool",
+        "payload": {
+          "tool_name": "open_task_manager",
+          "params": {}
+        },
+        "needs_admin": false,
+        "risk_level": "LOW",
+        "user_title": "Inspect processes",
+        "user_explanation": "Check for heavy or suspicious apps."
+      },
+      {
+        "id": "24f4cde53f3d",
+        "label": "Clear temporary files",
+        "kind": "python_tool",
+        "payload": {
+          "tool_name": "clear_temp_files",
+          "params": {}
+        },
+        "needs_admin": false,
+        "risk_level": "LOW",
+        "user_title": "Clear cache",
+        "user_explanation": "Remove temp files to reduce background load."
+      }
+    ]
+  }
+]

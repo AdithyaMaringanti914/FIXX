@@ -1,0 +1,18 @@
+[
+  {
+    "id": "sample1234",
+    "normalized_text": "zoom keeps logging me out",
+    "raw_text": "zoom keeps logging me out",
+    "first_seen_at": 1733964925.0,
+    "last_seen_at": 1733965025.0,
+    "count": 3,
+    "sample_snapshots": [
+      {
+        "cpu_percent": 22.5,
+        "ram_total": 16384,
+        "ram_available": 9216,
+        "network_ping_ok": true
+      }
+    ]
+  }
+]

@@ -12,17 +12,18 @@
     <!-- Custom CSS -->
     <style>
         :root {
-            --primary-color: #2563eb;
-            --secondary-color: #1e40af;
+            --primary-color: #0ea5e9; /* Sky Blue */
+            --secondary-color: #0284c7; /* Sky Blue darker */
             --success-color: #059669;
             --warning-color: #d97706;
             --danger-color: #dc2626;
             --dark-color: #1f2937;
             --light-color: #f8fafc;
+            --border-color: rgba(0,0,0,0.15);
         }
 
         body {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: #ffffff;
             min-height: 100vh;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
@@ -32,23 +33,23 @@
         }
 
         .card {
-            border: none;
-            border-radius: 20px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-            backdrop-filter: blur(10px);
-            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-shadow: none;
+            background: #ffffff;
         }
 
         .card-header {
-            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-            color: white;
-            border-radius: 20px 20px 0 0 !important;
+            background: #f8fafc;
+            color: #111827;
+            border-radius: 4px 4px 0 0 !important;
             padding: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
         }
 
         .error-input {
             border-radius: 15px;
-            border: 2px solid #e2e8f0;
+            border: 2px solid var(--border-color);
             padding: 1rem;
             font-size: 1rem;
             transition: all 0.3s ease;
@@ -60,52 +61,53 @@
         }
 
         .btn-analyze {
-            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            background: var(--primary-color);
             border: none;
-            border-radius: 15px;
+            border-radius: 4px;
             padding: 12px 30px;
             font-weight: 600;
             transition: all 0.3s ease;
         }
 
         .btn-analyze:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(37, 99, 235, 0.3);
+            filter: brightness(0.95);
         }
 
         .solution-card {
             border-left: 5px solid var(--success-color);
-            background: linear-gradient(135deg, #f0f9ff, #e0f2fe);
-            border-radius: 15px;
+            background: #ffffff;
+            border-radius: 4px;
             padding: 1.5rem;
             margin: 1rem 0;
             transition: all 0.3s ease;
+            border: 1px solid var(--border-color);
         }
 
         .solution-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            filter: brightness(0.98);
         }
 
         .confidence-badge {
-            border-radius: 20px;
+            border-radius: 4px;
             padding: 0.5rem 1rem;
             font-weight: 600;
             font-size: 0.9rem;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            color: #111827;
         }
 
         .btn-execute {
-            background: linear-gradient(135deg, var(--success-color), #047857);
+            background: var(--success-color);
             border: none;
-            border-radius: 12px;
+            border-radius: 4px;
             padding: 10px 25px;
             font-weight: 600;
             transition: all 0.3s ease;
         }
 
         .btn-execute:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(5, 150, 105, 0.3);
+            filter: brightness(0.95);
         }
 
         .loading-spinner {
@@ -126,12 +128,13 @@
         }
 
         .command-preview {
-            background: #1f2937;
-            color: #f9fafb;
+            background: #f3f4f6;
+            color: #111827;
             border-radius: 10px;
             padding: 1rem;
             font-family: 'Courier New', monospace;
             border-left: 4px solid var(--warning-color);
+            border: 1px solid var(--border-color);
         }
 
         .health-indicator {
@@ -160,7 +163,6 @@
                 <div class="card">
                     <div class="card-header text-center">
                         <h1 class="mb-0">
-                            <i class="fas fa-tools me-3"></i>
                             FixMate AI
                         </h1>
                         <p class="mb-0 mt-2 opacity-75">AI-Powered System Issue Resolver</p>

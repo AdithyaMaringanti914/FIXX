@@ -1,0 +1,78 @@
+--- a/executor.py
++++ b/executor.py
+@@
+-import platform
+-import subprocess
++import platform
++from runner import run_action
+@@ def open_task_manager() -> bool:
+-    subprocess.Popen(["taskmgr"])
+-    return True
++    run_action("open_task_manager", allow_execute=True)
++    return True
+@@ def open_network_settings() -> bool:
+-    subprocess.Popen(["start", "ms-settings:network-status"], shell=True)
++    run_action("shell", allow_execute=True, command="start ms-settings:network-status", shell=True)
+@@ def open_wifi_settings() -> bool:
+-    subprocess.Popen(["start", "ms-settings:network-wifi"], shell=True)
++    run_action("shell", allow_execute=True, command="start ms-settings:network-wifi", shell=True)
+@@ def open_proxy_settings() -> bool:
+-    subprocess.Popen(["start", "ms-settings:network-proxy"], shell=True)
++    run_action("shell", allow_execute=True, command="start ms-settings:network-proxy", shell=True)
+@@ def run_network_troubleshooter() -> bool:
+-    subprocess.Popen(["msdt.exe", "/id", "NetworkDiagnosticsNetworkAdapter"])
++    run_action("shell", allow_execute=True, command="msdt.exe /id NetworkDiagnosticsNetworkAdapter", shell=True)
+@@ def open_services_manager() -> bool:
+-    subprocess.Popen(["services.msc"])
++    run_action("shell", allow_execute=True, command="services.msc", shell=True)
+@@ def restart_network_adapter() -> bool:
+-    subprocess.Popen(["ncpa.cpl"])
++    run_action("shell", allow_execute=True, command="ncpa.cpl", shell=True)
+@@ def clear_temp_files() -> bool:
+-    subprocess.Popen(["cleanmgr.exe"])
++    run_action("shell", allow_execute=True, command="cleanmgr.exe", shell=True)
+@@ def optimize_high_cpu() -> bool:
+-    subprocess.Popen(["taskmgr"])
++    run_action("open_task_manager", allow_execute=True)
+@@ def fix_slow_performance() -> bool:
+-    subprocess.Popen(["control.exe", "powercfg.cpl"])
++    run_action("shell", allow_execute=True, command="control.exe powercfg.cpl", shell=True)
+@@ def update_drivers() -> bool:
+-    subprocess.Popen(["devmgmt.msc"])
++    run_action("shell", allow_execute=True, command="devmgmt.msc", shell=True)
+@@ def open_advanced_settings(section: str = "") -> bool:
+-        subprocess.Popen(["devmgmt.msc"])
++        run_action("shell", allow_execute=True, command="devmgmt.msc", shell=True)
+-        subprocess.Popen(["start", "ms-settings:windowsupdate-history"], shell=True)
++        run_action("shell", allow_execute=True, command="start ms-settings:windowsupdate-history", shell=True)
+-        subprocess.Popen(["perfmon.exe", "/rel"])
++        run_action("shell", allow_execute=True, command="perfmon.exe /rel", shell=True)
+-        subprocess.Popen(["eventvwr.msc"])
++        run_action("shell", allow_execute=True, command="eventvwr.msc", shell=True)
+-        subprocess.Popen(["start", "ms-settings:"], shell=True)
++        run_action("shell", allow_execute=True, command="start ms-settings:", shell=True)
+@@ def open_windows_update() -> bool:
+-    subprocess.Popen(["start", "ms-settings:windowsupdate"], shell=True)
++    run_action("shell", allow_execute=True, command="start ms-settings:windowsupdate", shell=True)
+@@ def open_update_history() -> bool:
+-    subprocess.Popen(["start", "ms-settings:windowsupdate-history"], shell=True)
++    run_action("shell", allow_execute=True, command="start ms-settings:windowsupdate-history", shell=True)
+@@ def scan_for_malware() -> bool:
+-    subprocess.Popen(["powershell","-Command","Start-MpScan -ScanType QuickScan"])
++    run_action("powershell", allow_execute=True, command="Start-MpScan -ScanType QuickScan")
+@@ def open_sound_settings() -> bool:
+-    subprocess.Popen(["start", "ms-settings:sound"], shell=True)
++    run_action("shell", allow_execute=True, command="start ms-settings:sound", shell=True)
+@@ def open_bluetooth_settings() -> bool:
+-    subprocess.Popen(["start", "ms-settings:bluetooth"], shell=True)
++    run_action("shell", allow_execute=True, command="start ms-settings:bluetooth", shell=True)
+@@ def open_search_settings() -> bool:
+-    subprocess.Popen(["start", "ms-settings:search"], shell=True)
++    run_action("shell", allow_execute=True, command="start ms-settings:search", shell=True)
+@@ def check_network_status() -> str | bool:
+-    net_json = subprocess.run(ps_cmd, capture_output=True, text=True, timeout=10)
++    net_json = run_action("powershell", allow_execute=True, command="(Get-NetAdapter | Select-Object Name,Status,LinkSpeed | ConvertTo-Json -Compress)", timeout=10)
+-    wlan = subprocess.run(wlan_cmd, capture_output=True, text=True, timeout=10)
++    wlan = run_action("shell", allow_execute=True, command="netsh wlan show interfaces", timeout=10, shell=True)
+-    ping = subprocess.run(ping_cmd, capture_output=True, text=True, timeout=10)
++    ping = run_action("shell", allow_execute=True, command="ping -n 3 1.1.1.1", timeout=10, shell=True)

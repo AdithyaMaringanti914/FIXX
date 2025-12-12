@@ -1,0 +1,43 @@
+{
+  "phase": "B",
+  "deliverables": {
+    "implementation_trace": "agent_output/phaseB/implementation_trace.md",
+    "commit_plan": "agent_output/phaseB/commit_plan.md",
+    "files": [
+      "agent_output/phaseB/files/reasoning.py",
+      "agent_output/phaseB/files/plan_rewriter.py",
+      "agent_output/phaseB/files/excerpts_flask_interface.md",
+      "agent_output/phaseB/files/excerpts_enhanced_index.md",
+      "agent_output/phaseB/files/rollback_and_migration.md"
+    ],
+    "patches": [
+      "agent_output/phaseB/patches/flask_interface.diff",
+      "agent_output/phaseB/patches/enhanced_index.diff"
+    ],
+    "tests": [
+      "agent_output/phaseB/tests/test_reasoning.py",
+      "agent_output/phaseB/tests/test_plan_rewriter.py",
+      "agent_output/phaseB/tests/test_integration_rewrite.py"
+    ]
+  },
+  "flags": {
+    "ENABLE_REASONING": false,
+    "ENABLE_PLAN_REWRITER": false
+  },
+  "notes": {
+    "safety": [
+      "All new logic gated by feature flags, default false.",
+      "No subprocess calls added outside existing engine/execute_step pathways.",
+      "Plan rewrite uses safety_validator where available."
+    ],
+    "rollback": [
+      "Disable flags to revert to legacy behavior instantly.",
+      "Remove patches to eliminate endpoints and UI additions.",
+      "Tests are additive-only and can be excluded from CI if needed."
+    ],
+    "migration": [
+      "If Phase A runner and config were moved to project root, adjust imports accordingly.",
+      "Server imports attempt artifact fallbacks to avoid runtime breakage prior to merge."
+    ]
+  }
+}

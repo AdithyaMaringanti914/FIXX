@@ -6,3 +6,4 @@ torch>=2.0.0
 customtkinter>=5.2.0
 pillow>=11.0.0
 psutil>=7.0.0
+keyboard>=0.13.5

@@ -12,6 +12,10 @@ import logging
 import json
 import time
 import psutil
+import subprocess
+import platform
+import ctypes
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -23,6 +27,13 @@ class FixMateUI:
         self.logger = logging.getLogger(__name__)
         self.engine = FixMateEngine()
         self.task_logger = TaskLogger()
+        # Autopilot state
+        self.autopilot_enabled = False
+        self.autopilot_threshold_value = 0.8  # default > 80%
+        self.autopilot_last_run = 0.0
+        self.autopilot_cooldown_seconds = 60
+        # Hotkey state
+        self.hotkey_active = False
         self.setup_ui()
         
     def setup_ui(self):
@@ -89,7 +100,7 @@ class FixMateUI:
         )
         title_label.pack(side="left", padx=20, pady=20)
         
-        # Status frame
+        # Status & Controls frame
         status_frame = ctk.CTkFrame(self.header_frame)
         status_frame.pack(side="right", padx=20, pady=15)
         
@@ -108,6 +119,23 @@ class FixMateUI:
             font=ctk.CTkFont(size=12)
         )
         self.system_status_label.pack(side="left", padx=10, pady=5)
+
+        # Autopilot toggle
+        self.autopilot_switch = ctk.CTkSwitch(
+            status_frame,
+            text="Autopilot",
+            command=self.toggle_autopilot
+        )
+        self.autopilot_switch.pack(side="left", padx=10, pady=5)
+
+        # Confidence threshold menu
+        self.threshold_menu = ctk.CTkOptionMenu(
+            status_frame,
+            values=["> 50%", "> 60%", "> 70%", "> 80%", "> 90%"],
+            command=self.set_threshold
+        )
+        self.threshold_menu.set("> 80%")
+        self.threshold_menu.pack(side="left", padx=10, pady=5)
         
     def setup_main_content(self):
         """Setup main interaction area"""
@@ -220,6 +248,53 @@ class FixMateUI:
             font=ctk.CTkFont(size=12)
         )
         self.status_label.pack(side="right", padx=20, pady=15)
+
+        self.admin_btn = ctk.CTkButton(
+            self.footer_frame,
+            text="🛡 Run as Admin",
+            command=self.request_elevation,
+            height=30
+        )
+        self.admin_btn.pack(side="right", padx=10, pady=10)
+        try:
+            if self.is_admin():
+                self.admin_btn.configure(state="disabled", text="🛡 Admin Active")
+        except Exception:
+            pass
+
+        # Auto Heal button
+        self.autoheal_btn = ctk.CTkButton(
+            self.footer_frame,
+            text="🩺 Auto Heal",
+            command=self.trigger_auto_heal,
+            height=30
+        )
+        self.autoheal_btn.pack(side="right", padx=10, pady=10)
+
+        # Hotkey status indicator
+        try:
+            self.hotkey_status_label = ctk.CTkLabel(
+                self.footer_frame,
+                text="Hotkeys: Ctrl+Alt+H | Ctrl+Shift+H (Registering…)",
+                font=ctk.CTkFont(size=12)
+            )
+            self.hotkey_status_label.pack(side="right", padx=10, pady=10)
+
+            # Toggle switch to enable/disable global hotkeys
+            self.hotkey_switch = ctk.CTkSwitch(
+                self.footer_frame,
+                text="Hotkeys",
+                command=self.on_hotkey_toggle
+            )
+            self.hotkey_switch.pack(side="right", padx=10, pady=10)
+            # Default to enabled; will register in background tasks
+            try:
+                self.hotkey_switch.select()
+            except Exception:
+                pass
+            self.hotkeys_enabled = True
+        except Exception:
+            pass
         
     def start_background_tasks(self):
         """Start background monitoring tasks"""
@@ -231,6 +306,10 @@ class FixMateUI:
         # Start log monitoring thread
         self.log_thread = threading.Thread(target=self.monitor_logs, daemon=True)
         self.log_thread.start()
+
+        # Start hotkey listener (non-blocking)
+        self.hotkey_thread = threading.Thread(target=self.start_hotkey_listener, daemon=True)
+        self.hotkey_thread.start()
         
     def monitor_system(self):
         """Monitor system performance and update display"""
@@ -240,12 +319,14 @@ class FixMateUI:
                 # Get system information
                 cpu_percent = psutil.cpu_percent(interval=1)
                 memory = psutil.virtual_memory()
-                disk = psutil.disk_usage('/')
+                # Use correct root path per-OS to avoid placeholder values
+                disk_root = (os.getenv('SystemDrive', 'C:') + '\\') if platform.system() == 'Windows' else '/'
+                disk = psutil.disk_usage(disk_root)
                 
                 # Update system info display
                 system_info = f"""CPU Usage: {cpu_percent:.1f}%
-Memory: {memory.percent:.1f}% ({memory.used // (1024**3):.1f}GB / {memory.total // (1024**3):.1f}GB)
-Disk: {disk.percent:.1f}% ({disk.used // (1024**3):.1f}GB / {disk.total // (1024**3):.1f}GB)
+Memory: {memory.percent:.1f}% ({memory.used / (1024**3):.1f}GB / {memory.total / (1024**3):.1f}GB)
+Disk: {disk.percent:.1f}% ({disk.used / (1024**3):.1f}GB / {disk.total / (1024**3):.1f}GB)
 
 Active Processes: {len(psutil.pids())}
 System Load: {'High' if cpu_percent > 80 else 'Normal' if cpu_percent > 50 else 'Low'}
@@ -424,6 +505,13 @@ Last Updated: {datetime.now().strftime('%H:%M:%S')}"""
             
             # Log successful analysis
             self.task_logger.log(f"Solution found: {result.get('confidence_display')} confidence")
+
+            # Autopilot: maybe auto-execute if enabled and confident
+            try:
+                self.maybe_auto_execute(result)
+            except Exception as e:
+                self.logger.error(f"Autopilot execution error: {e}")
+                self.task_logger.log(f"Autopilot error: {e}", level="ERROR")
             
         else:
             # Display error message
@@ -445,6 +533,50 @@ Last Updated: {datetime.now().strftime('%H:%M:%S')}"""
         
         # Reset progress bar after a delay
         self.root.after(2000, lambda: self.progress_bar.set(0))
+
+    def toggle_autopilot(self):
+        """Toggle autopilot execution on/off"""
+        try:
+            self.autopilot_enabled = bool(self.autopilot_switch.get())
+            state_text = "enabled" if self.autopilot_enabled else "disabled"
+            self.task_logger.log(f"Autopilot {state_text}")
+        except Exception:
+            self.autopilot_enabled = False
+            self.task_logger.log("Autopilot disabled due to UI error", level="ERROR")
+
+    def set_threshold(self, value):
+        """Set autopilot confidence threshold from menu selection"""
+        self.autopilot_threshold_value = self.confidence_text_to_value(value)
+        self.task_logger.log(f"Autopilot threshold set to {value}")
+
+    def confidence_text_to_value(self, text):
+        mapping = {
+            "> 50%": 0.5,
+            "> 60%": 0.6,
+            "> 70%": 0.7,
+            "> 80%": 0.8,
+            "> 90%": 0.9,
+        }
+        return mapping.get(text, 0.8)
+
+    def maybe_auto_execute(self, analysis_result):
+        """Auto-execute solution if confidence meets threshold and cooldown allows"""
+        if not self.autopilot_enabled:
+            return
+        confidence = float(analysis_result.get('confidence', 0.0))
+        threshold = float(self.autopilot_threshold_value)
+        now = time.time()
+        if confidence >= threshold and (now - self.autopilot_last_run) >= self.autopilot_cooldown_seconds:
+            self.autopilot_last_run = now
+            self.status_label.configure(text="Autopilot executing solution...")
+            self.progress_bar.set(0.6)
+            self.task_logger.log(f"Autopilot executing at {int(confidence*100)}% confidence")
+            # Execute in background without confirmation
+            threading.Thread(target=self.perform_solution_application, daemon=True).start()
+        else:
+            # Log reason for not executing
+            reason = "cooldown" if (now - self.autopilot_last_run) < self.autopilot_cooldown_seconds else "confidence too low"
+            self.task_logger.log(f"Autopilot skipped: {reason}")
         
     def display_error(self, error_msg):
         """Display error message"""
@@ -487,6 +619,400 @@ Last Updated: {datetime.now().strftime('%H:%M:%S')}"""
                 daemon=True
             )
             apply_thread.start()
+
+    def start_hotkey_listener(self):
+        """Register global hotkeys to trigger Auto Heal"""
+        try:
+            import keyboard  # requires admin on some systems
+            combos = ['ctrl+alt+h', 'ctrl+shift+h']
+            for combo in combos:
+                keyboard.add_hotkey(combo, lambda: self.root.after(0, self.trigger_auto_heal))
+            self.hotkey_active = True
+            self.task_logger.log("Auto Heal hotkeys registered: Ctrl+Alt+H, Ctrl+Shift+H")
+            try:
+                self.root.after(0, self.update_hotkey_status)
+            except Exception:
+                pass
+        except Exception as e:
+            self.hotkey_active = False
+            self.task_logger.log(f"Failed to register hotkey: {e}", level="WARNING")
+            try:
+                self.root.after(0, self.update_hotkey_status)
+            except Exception:
+                pass
+
+    def update_hotkey_status(self):
+        """Update the footer label to reflect hotkey availability"""
+        try:
+            if getattr(self, 'hotkey_status_label', None) is None:
+                return
+            if self.hotkey_active:
+                self.hotkey_status_label.configure(
+                    text="Hotkeys: Ctrl+Alt+H | Ctrl+Shift+H (Active)",
+                    text_color="#28a745"  # green
+                )
+            else:
+                if not self.is_admin():
+                    self.hotkey_status_label.configure(
+                        text="Hotkeys disabled — run as admin",
+                        text_color="#fd7e14"  # orange
+                    )
+                else:
+                    self.hotkey_status_label.configure(
+                        text="Hotkeys disabled",
+                        text_color="#6c757d"  # gray
+                    )
+        except Exception:
+            pass
+
+    def on_hotkey_toggle(self):
+        """Handle UI toggle for enabling/disabling hotkeys"""
+        try:
+            enabled = bool(self.hotkey_switch.get()) if getattr(self, 'hotkey_switch', None) else True
+            if enabled:
+                self.enable_hotkeys()
+            else:
+                self.disable_hotkeys()
+        except Exception:
+            pass
+
+    def enable_hotkeys(self):
+        """Enable global hotkeys (register if not active)"""
+        try:
+            self.hotkeys_enabled = True
+            if not getattr(self, 'hotkey_active', False):
+                threading.Thread(target=self.start_hotkey_listener, daemon=True).start()
+            else:
+                try:
+                    self.root.after(0, self.update_hotkey_status)
+                except Exception:
+                    pass
+            self.task_logger.log("Auto Heal hotkeys enabled")
+        except Exception as e:
+            self.task_logger.log(f"Failed to enable hotkeys: {e}", level="WARNING")
+
+    def disable_hotkeys(self):
+        """Disable global hotkeys (unhook all)"""
+        try:
+            import keyboard
+            keyboard.unhook_all_hotkeys()
+            self.hotkey_active = False
+            self.hotkeys_enabled = False
+            self.task_logger.log("Auto Heal hotkeys disabled")
+            try:
+                self.root.after(0, self.update_hotkey_status)
+            except Exception:
+                pass
+        except Exception as e:
+            self.task_logger.log(f"Failed to disable hotkeys: {e}", level="WARNING")
+
+    def is_admin(self):
+        """Check if running with Administrator rights (Windows)"""
+        try:
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            return False
+
+    def trigger_auto_heal(self):
+        """Trigger the auto-heal routine with UI feedback"""
+        self.status_label.configure(text="Smart Auto Heal scanning...")
+        self.progress_bar.set(0.4)
+        self.task_logger.log("Auto Heal triggered")
+        threading.Thread(target=self.perform_smart_auto_heal, daemon=True).start()
+
+    def request_elevation(self):
+        try:
+            if platform.system().lower() != 'windows':
+                messagebox.showwarning("Unsupported", "Administrator elevation is supported on Windows.")
+                return
+            try:
+                if self.is_admin():
+                    messagebox.showinfo("Already Elevated", "Application is already running as Administrator.")
+                    return
+            except Exception:
+                pass
+            script_path = str((Path(__file__).parent / "main.py").resolve())
+            params = f'"{script_path}" --ui'
+            ret = 0
+            try:
+                ret = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, None, 1)
+            except Exception:
+                try:
+                    subprocess.run(['powershell', '-NoProfile', '-Command', f'Start-Process -FilePath \"{sys.executable}\" -ArgumentList \"\\\"{script_path}\\\" --ui\" -Verb RunAs'], timeout=5)
+                    ret = 33
+                except Exception:
+                    ret = 0
+            if ret and ret > 32:
+                self.task_logger.log("Launching elevated UI instance")
+                try:
+                    self.status_label.configure(text="Relaunching as Administrator…")
+                except Exception:
+                    pass
+                try:
+                    self.root.after(750, self.root.destroy)
+                except Exception:
+                    pass
+                threading.Timer(1.2, lambda: os._exit(0)).start()
+                messagebox.showinfo("Elevation Requested", "Approve the UAC prompt. The app will relaunch as Admin.")
+            else:
+                messagebox.showwarning("Elevation Declined", "Administrator elevation was declined or failed.")
+        except Exception as e:
+            try:
+                self.task_logger.log(f"Admin elevation error: {e}", level="ERROR")
+            except Exception:
+                pass
+            messagebox.showerror("Error", f"Failed to request elevation:\n{e}")
+
+    def run_cmd(self, cmd, timeout=30):
+        """Run a shell command safely and capture output"""
+        try:
+            completed = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
+            success = completed.returncode == 0
+            output = (completed.stdout or '') + (completed.stderr or '')
+            return {'success': success, 'output': output.strip()}
+        except subprocess.TimeoutExpired:
+            return {'success': False, 'output': 'Command timed out'}
+        except Exception as e:
+            return {'success': False, 'output': f'Error: {e}'}
+
+    def perform_auto_heal(self):
+        """Execute curated Windows repair steps and show aggregated results"""
+        steps = []
+        try:
+            is_windows = platform.system().lower() == 'windows'
+            if not is_windows:
+                messagebox.showwarning("Unsupported", "Auto Heal is currently implemented for Windows.")
+                self.status_label.configure(text="Ready")
+                self.progress_bar.set(0)
+                return
+
+            # Step 1: Restart Explorer
+            steps.append(("Restart Explorer (stop)", self.run_cmd("taskkill /f /im explorer.exe")))
+            time.sleep(1)
+            steps.append(("Restart Explorer (start)", self.run_cmd("start explorer.exe")))
+
+            # Step 2: Clear Temp files
+            ps_cmd = (
+                "powershell -NoProfile -ExecutionPolicy Bypass -Command "
+                "\"Get-ChildItem $env:TEMP -Recurse -Force -ErrorAction SilentlyContinue | "
+                "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue\""
+            )
+            steps.append(("Clear Temp files", self.run_cmd(ps_cmd, timeout=60)))
+
+            # Step 3: Flush DNS
+            steps.append(("Flush DNS", self.run_cmd("ipconfig /flushdns")))
+
+            # Step 4: Reset Winsock (may require admin)
+            steps.append(("Reset Winsock", self.run_cmd("netsh winsock reset")))
+
+            # Aggregate results
+            success_count = sum(1 for name, res in steps if res.get('success'))
+            total = len(steps)
+            summary_lines = [f"{name}: {'OK' if res.get('success') else 'FAILED'}" for name, res in steps]
+            details = "\n\n".join([f"{name} Output:\n{res.get('output','')}" for name, res in steps])
+            summary = f"Auto Heal finished: {success_count}/{total} steps succeeded.\n\n" + "\n".join(summary_lines)
+
+            # Show results
+            if success_count == total:
+                messagebox.showinfo("Auto Heal", summary + "\n\n" + details)
+            else:
+                messagebox.showwarning("Auto Heal", summary + "\n\n" + details)
+
+            self.task_logger.log(f"Auto Heal completed: {success_count}/{total}")
+        except Exception as e:
+            self.task_logger.log(f"Auto Heal error: {e}", level="ERROR")
+            messagebox.showerror("Auto Heal Error", str(e))
+        finally:
+            self.status_label.configure(text="Ready")
+            self.progress_bar.set(0)
+
+    def parse_service_running(self, sc_output):
+        """Simple parser to see if `sc query` output shows RUNNING state"""
+        try:
+            text = (sc_output or '').lower()
+            for line in text.splitlines():
+                if 'state' in line and 'running' in line:
+                    return True
+            return False
+        except Exception:
+            return False
+
+    def detect_issues(self):
+        """Run quick checks to detect common Windows issues and propose fixes"""
+        issues = []
+
+        # Network connectivity check: ping IP and hostname
+        ping_ip = self.run_cmd("ping -n 2 8.8.8.8")
+        ping_host = self.run_cmd("ping -n 2 www.microsoft.com")
+        if not ping_ip.get('success') and not ping_host.get('success'):
+            issues.append({
+                'id': 'network_connectivity',
+                'description': 'Network connectivity appears down (ping IP/host failed).',
+                'fix_steps': [
+                    ('Reset Winsock', 'netsh winsock reset'),
+                    ('Release/Renew IP', 'ipconfig /release && ipconfig /renew'),
+                    ('Flush DNS', 'ipconfig /flushdns')
+                ],
+                'requires_admin': True
+            })
+        elif ping_ip.get('success') and not ping_host.get('success'):
+            issues.append({
+                'id': 'dns_resolution',
+                'description': 'DNS resolution failed (host ping failed, IP ping ok).',
+                'fix_steps': [
+                    ('Flush DNS', 'ipconfig /flushdns')
+                ],
+                'requires_admin': False
+            })
+
+        # Audio service status
+        aud = self.run_cmd("sc query audiosrv")
+        if not self.parse_service_running(aud.get('output', '')):
+            issues.append({
+                'id': 'audio_service',
+                'description': 'Windows Audio service not running.',
+                'fix_steps': [
+                    ('Start Windows Audio', 'net start audiosrv')
+                ],
+                'requires_admin': True
+            })
+
+        # Bluetooth service status
+        bt = self.run_cmd("sc query bthserv")
+        if not self.parse_service_running(bt.get('output', '')):
+            issues.append({
+                'id': 'bluetooth_service',
+                'description': 'Bluetooth service not running.',
+                'fix_steps': [
+                    ('Start Bluetooth Service', 'net start bthserv')
+                ],
+                'requires_admin': True
+            })
+
+        # WLAN AutoConfig (Wi-Fi) service
+        wlan = self.run_cmd("sc query WlanSvc")
+        if not self.parse_service_running(wlan.get('output', '')):
+            issues.append({
+                'id': 'wlan_service',
+                'description': 'WLAN AutoConfig service not running.',
+                'fix_steps': [
+                    ('Start WLAN AutoConfig', 'net start WlanSvc')
+                ],
+                'requires_admin': True
+            })
+
+        # Windows Search service (common indexing issues)
+        wsearch = self.run_cmd("sc query WSearch")
+        if not self.parse_service_running(wsearch.get('output', '')):
+            issues.append({
+                'id': 'search_service',
+                'description': 'Windows Search service not running.',
+                'fix_steps': [
+                    ('Start Windows Search', 'net start "Windows Search"')
+                ],
+                'requires_admin': True
+            })
+
+        # Print Spooler service
+        spooler = self.run_cmd("sc query spooler")
+        if not self.parse_service_running(spooler.get('output', '')):
+            issues.append({
+                'id': 'spooler_service',
+                'description': 'Print Spooler service not running.',
+                'fix_steps': [
+                    ('Start Print Spooler', 'net start spooler')
+                ],
+                'requires_admin': True
+            })
+
+        # Low disk space (simple temp cleanup suggestion)
+        try:
+            import psutil
+            du = psutil.disk_usage(str(Path.home().drive if hasattr(Path.home(), 'drive') else 'C:\\'))
+            if du.percent >= 90:
+                ps_cmd = (
+                    "powershell -NoProfile -ExecutionPolicy Bypass -Command "
+                    "\"Get-ChildItem $env:TEMP -Recurse -Force -ErrorAction SilentlyContinue | "
+                    "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue\""
+                )
+                issues.append({
+                    'id': 'low_disk_space',
+                    'description': 'Low disk space detected (>90% used).',
+                    'fix_steps': [
+                        ('Clear Temp files', ps_cmd)
+                    ],
+                    'requires_admin': False
+                })
+        except Exception:
+            pass
+
+        return issues
+
+    def perform_smart_auto_heal(self):
+        """Scan for common issues and autonomously apply targeted fixes"""
+        try:
+            is_windows = platform.system().lower() == 'windows'
+            if not is_windows:
+                messagebox.showwarning("Unsupported", "Smart Auto Heal is implemented for Windows.")
+                self.status_label.configure(text="Ready")
+                self.progress_bar.set(0)
+                return
+
+            # Scan
+            self.task_logger.log("Smart scan started")
+            issues = self.detect_issues()
+
+            if not issues:
+                # Fallback to quick maintenance if nothing obvious detected
+                self.task_logger.log("No issues detected; running quick maintenance")
+                self.progress_bar.set(0.5)
+                self.perform_auto_heal()
+                return
+
+            # Apply fixes
+            results = []
+            fixed = 0
+            total_steps = sum(len(i['fix_steps']) for i in issues)
+            step_count = 0
+
+            is_admin = self.is_admin()
+            for issue in issues:
+                self.task_logger.log(f"Fixing: {issue['id']} - {issue['description']}")
+                for name, cmd in issue['fix_steps']:
+                    step_count += 1
+                    self.progress_bar.set(min(0.4 + (0.5 * step_count / max(total_steps, 1)), 0.9))
+                    res = self.run_cmd(cmd)
+                    results.append((f"{issue['id']} - {name}", res))
+                    if res.get('success'):
+                        fixed += 1
+
+            # Summarize
+            summary_lines = [f"{label}: {'OK' if r.get('success') else 'FAILED'}" for label, r in results]
+            details = "\n\n".join([f"{label} Output:\n{r.get('output','')}" for label, r in results])
+            summary = (
+                f"Smart Auto Heal finished: {fixed}/{total_steps} steps succeeded.\n\n" +
+                "\n".join(summary_lines)
+            )
+
+            # Admin hint if many admin-requiring steps failed
+            admin_failed = any(
+                (not r.get('success')) for (label, r) in results
+            ) and not is_admin
+            if admin_failed:
+                summary += "\n\nHint: Some fixes may require Administrator rights. Try running as admin."
+
+            if fixed == total_steps:
+                messagebox.showinfo("Auto Heal", summary + "\n\n" + details)
+            else:
+                messagebox.showwarning("Auto Heal", summary + "\n\n" + details)
+
+            self.task_logger.log(f"Auto Heal completed: {fixed}/{total_steps}")
+        except Exception as e:
+            self.task_logger.log(f"Auto Heal error: {e}", level="ERROR")
+            messagebox.showerror("Auto Heal Error", str(e))
+        finally:
+            self.status_label.configure(text="Ready")
+            self.progress_bar.set(0)
             
     def perform_solution_application(self):
         """Apply solution in background thread"""
@@ -512,13 +1038,14 @@ Last Updated: {datetime.now().strftime('%H:%M:%S')}"""
                 "Solution Applied",
                 f"Solution applied successfully!\n\nOutput:\n{result.get('output', 'No output')}"
             )
-            self.task_logger.log("Solution applied successfully")
+            out = result.get('output', '')
+            self.task_logger.log(f"Solution applied successfully: {out[:200]}" if out else "Solution applied successfully")
         else:
             messagebox.showerror(
                 "Application Failed", 
                 f"Failed to apply solution:\n{result.get('error', 'Unknown error')}"
             )
-            self.task_logger.log("Solution application failed", level="ERROR")
+            self.task_logger.log(f"Solution application failed: {result.get('error','Unknown error')}", level="ERROR")
             
     def show_execution_error(self, error_msg):
         """Show execution error to user"""

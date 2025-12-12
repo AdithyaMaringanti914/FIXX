@@ -1,0 +1,37 @@
+--- a/main.py
++++ b/main.py
+@@
+-import subprocess
++from runner import run_action
+@@ def run_cmd(command, timeout=30):
+-    try:
+-        proc = subprocess.run(
+-            command,
+-            shell=True,
+-            capture_output=True,
+-            text=True,
+-            timeout=timeout,
+-        )
+-        return {
+-            'success': proc.returncode == 0,
+-            'output': (proc.stdout or '').strip(),
+-            'error': (proc.stderr or '').strip(),
+-            'return_code': proc.returncode,
+-            'command': command,
+-        }
+-    except subprocess.TimeoutExpired:
+-        return {
+-            'success': False,
+-            'output': '',
+-            'error': f'Command timed out after {timeout}s',
+-            'return_code': 124,
+-            'command': command,
+-        }
++    res = run_action("shell", allow_execute=True, command=command, timeout=timeout, shell=True)
++    return {
++        'success': res.get('success', False),
++        'output': (res.get('output') or '').strip(),
++        'error': (res.get('error') or '').strip(),
++        'return_code': res.get('return_code', 0),
++        'command': command,
++    }

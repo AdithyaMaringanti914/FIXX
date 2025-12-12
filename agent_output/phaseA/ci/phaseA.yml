@@ -1,0 +1,16 @@
+name: PhaseA CI
+on:
+  push:
+    paths:
+      - 'agent_output/phaseA/**'
+  workflow_dispatch: {}
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt || true
+      - run: bash agent_output/phaseA/smoke_verify.sh

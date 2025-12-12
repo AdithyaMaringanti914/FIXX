@@ -1,0 +1,23 @@
+--- a/flask_interface.py
++++ b/flask_interface.py
+@@ def _build_security_plan(signals: dict) -> list[ActionStep]:
+-            steps.append(ActionStep(
+-                id=secrets.token_hex(6),
+-                label='Enable real-time protection',
+-                kind='shell',
+-                payload={'command': 'powershell -NoProfile -Command "Set-MpPreference -DisableRealtimeMonitoring $false"'},
+-                needs_admin=True,
+-                category='remediation',
+-                status='pending',
+-                logs=[]
+-            ))
++            steps.append(ActionStep(
++                id=secrets.token_hex(6),
++                label='Enable real-time protection',
++                kind='python_tool',
++                payload={'tool_name': 'set_defender_realtime', 'params': {'enable': True}},
++                needs_admin=True,
++                category='remediation',
++                status='pending',
++                logs=[]
++            ))

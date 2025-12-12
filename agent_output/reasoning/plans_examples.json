@@ -1,0 +1,117 @@
+{
+  "high_cpu": [
+    {
+      "id": "d1",
+      "user_title": "Quick performance diagnostics",
+      "user_explanation": "Confirm CPU/memory pressure before applying fixes.",
+      "kind": "python_tool",
+      "payload": { "tool_name": "check_performance_snapshot", "params": {} },
+      "category": "diagnostic",
+      "risk_level": "LOW"
+    },
+    {
+      "id": "perf1",
+      "user_title": "Open Task Manager",
+      "user_explanation": "Inspect processes causing high CPU.",
+      "kind": "python_tool",
+      "payload": { "tool_name": "open_task_manager", "params": {} },
+      "category": "remediation",
+      "risk_level": "LOW"
+    },
+    {
+      "id": "perf2",
+      "user_title": "Cleanup temp files",
+      "user_explanation": "Reduce background disk I/O and temp bloat.",
+      "kind": "python_tool",
+      "payload": { "tool_name": "clear_temp_files", "params": {} },
+      "category": "remediation",
+      "risk_level": "LOW"
+    }
+  ],
+  "wifi_flapping": [
+    {
+      "id": "d1",
+      "user_title": "Network diagnostics",
+      "user_explanation": "Check adapter state, Wi‑Fi link, and latency.",
+      "kind": "python_tool",
+      "payload": { "tool_name": "check_network_status", "params": {} },
+      "category": "diagnostic",
+      "risk_level": "LOW"
+    },
+    {
+      "id": "nw1",
+      "user_title": "Flush DNS cache",
+      "user_explanation": "Clear stale DNS entries that cause drops.",
+      "kind": "shell",
+      "payload": { "command": "ipconfig /flushdns" },
+      "category": "remediation",
+      "risk_level": "MEDIUM"
+    },
+    {
+      "id": "nw2",
+      "user_title": "Reset Winsock",
+      "user_explanation": "Reset network stack to a clean state.",
+      "kind": "shell",
+      "payload": { "command": "netsh winsock reset" },
+      "category": "remediation",
+      "risk_level": "MEDIUM"
+    }
+  ],
+  "windows_update_stuck": [
+    {
+      "id": "wud1",
+      "user_title": "Read update history",
+      "user_explanation": "Inspect recent Windows Update failures.",
+      "kind": "python_tool",
+      "payload": { "tool_name": "check_windows_update_health", "params": {} },
+      "category": "diagnostic",
+      "risk_level": "LOW"
+    },
+    {
+      "id": "wuf1",
+      "user_title": "Stop update services",
+      "user_explanation": "Stop wuauserv and bits before cache reset.",
+      "kind": "shell",
+      "payload": { "command": "powershell -NoProfile -Command \"Stop-Service wuauserv -Force; Stop-Service bits -Force\"" },
+      "category": "remediation",
+      "risk_level": "MEDIUM"
+    },
+    {
+      "id": "wuf2",
+      "user_title": "Clear SoftwareDistribution",
+      "user_explanation": "Remove corrupted update cache files.",
+      "kind": "shell",
+      "payload": { "command": "powershell -NoProfile -Command \"Remove-Item -Path $env:SystemRoot\\SoftwareDistribution\\* -Recurse -Force -ErrorAction SilentlyContinue\"" },
+      "category": "remediation",
+      "risk_level": "MEDIUM"
+    },
+    {
+      "id": "wuf3",
+      "user_title": "Start update services",
+      "user_explanation": "Restart wuauserv and bits to resume updating.",
+      "kind": "shell",
+      "payload": { "command": "powershell -NoProfile -Command \"Start-Service wuauserv; Start-Service bits\"" },
+      "category": "remediation",
+      "risk_level": "LOW"
+    },
+    {
+      "id": "wuf4",
+      "user_title": "Check for updates",
+      "user_explanation": "Open Settings to trigger update check.",
+      "kind": "python_tool",
+      "payload": { "tool_name": "open_windows_update", "params": {} },
+      "category": "remediation",
+      "risk_level": "LOW"
+    },
+    {
+      "id": "wud2",
+      "user_title": "Verify update status",
+      "user_explanation": "Confirm failures are cleared.",
+      "kind": "python_tool",
+      "payload": { "tool_name": "check_windows_update_health", "params": {} },
+      "category": "diagnostic",
+      "risk_level": "LOW",
+      "post_check": { "type": "windows_update_no_errors" }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "created": [
+    "agent_output/phaseA/implementation_trace.md",
+    "agent_output/phaseA/files/config.py",
+    "agent_output/phaseA/files/runner.py",
+    "agent_output/phaseA/files/safety_validator.py",
+    "agent_output/phaseA/files/excerpts_executor.md",
+    "agent_output/phaseA/files/excerpts_main.md",
+    "agent_output/phaseA/files/excerpts_security_tools.md",
+    "agent_output/phaseA/patches/executor.diff",
+    "agent_output/phaseA/patches/main.diff",
+    "agent_output/phaseA/patches/security_tools.diff",
+    "agent_output/phaseA/patches/flask_interface.diff",
+    "agent_output/phaseA/tests/test_cli_flags.py",
+    "agent_output/phaseA/tests/test_api_legacy_endpoints.py",
+    "agent_output/phaseA/tests/test_dry_run_behavior.py",
+    "agent_output/phaseA/tests/test_timeline_integrity.py",
+    "agent_output/phaseA/ci/phaseA.yml",
+    "agent_output/phaseA/smoke_verify.sh",
+    "agent_output/phaseA/commit_plan.md"
+  ],
+  "modified_targets": [
+    "executor.py",
+    "main.py",
+    "security_tools.py",
+    "flask_interface.py"
+  ]
+}

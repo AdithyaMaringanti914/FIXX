@@ -1,0 +1,71 @@
+/* Enhanced UI styles for FixMate AI */
+body {
+  color: #111827;
+}
+.main-card {
+  border-radius: 4px;
+  border: 1px solid rgba(0,0,0,0.12);
+}
+.status-indicators {
+  gap: 8px;
+}
+.status-badge {
+  background: #ffffff;
+  border: 1px solid rgba(0,0,0,0.12);
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+}
+.logs-section {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid rgba(0,0,0,0.12);
+  border-radius: 4px;
+  padding: 8px;
+  background: #ffffff;
+}
+.log-entry { padding: 4px 6px; }
+.log-timestamp { color: #6b7280; margin-right: 6px; }
+.log-level { font-weight: 700; margin-right: 6px; }
+.loading-overlay { backdrop-filter: none; }
+
+/* System Health colors fallback */
+.text-pink { color: #111827; }
+.btn-enhanced { border-radius: 4px; }
+
+/* Health charts styling removed */
+
+/* System Health metric cards */
+.metric-item { background: #ffffff; border-radius: 4px; padding: 8px; border: 1px solid #e5e7eb; }
+.metric-item { border-color: rgba(0,0,0,0.12); }
+.metric-label { font-weight: 600; }
+.metric-value { font-weight: 700; }
+.metric-progress { height: 6px; background-color: #f3f4f6; }
+.metric-progress .progress-bar { transition: width .4s ease; }
+.bg-pink { background-color: #0ea5e9; }
+
+/* Comet-style agent overlay */
+.agent-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: flex-end; justify-content: center; transition: opacity .25s ease-out; pointer-events: none; }
+.agent-overlay.hidden { opacity: 0; visibility: hidden; }
+.agent-overlay:not(.hidden) { opacity: 1; visibility: visible; }
+.agent-overlay-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.06); backdrop-filter: none; }
+.agent-overlay-panel { position: relative; margin: 24px; padding: 12px 16px; background: #ffffff; border-radius: 4px; border: 1px solid rgba(0,0,0,0.12); box-shadow: none; color: #111827; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; min-width: 260px; max-width: 480px; }
+.agent-overlay-status { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #4b5563; margin-bottom: 4px; }
+.agent-overlay-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.agent-overlay-desc { font-size: 13px; color: #4b5563; }
+
+/* Overlay state variants */
+.agent-overlay-status.paused { color: #d97706; }
+.agent-overlay-status.stopped { color: #dc2626; }
+.agent-overlay-panel.paused { border-color: rgba(0,0,0,0.12); box-shadow: none; }
+.agent-overlay-panel.stopped { border-color: rgba(0,0,0,0.12); box-shadow: none; }
+
+/* Backward compatibility for earlier overlay classes */
+.agent-panel { position: relative; margin: 24px; padding: 12px 16px; background: #ffffff; border-radius: 4px; border: 1px solid rgba(0,0,0,0.12); box-shadow: none; color: #111827; min-width: 260px; max-width: 480px; }
+.agent-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.agent-desc { font-size: 13px; color: #4b5563; }
+.agent-panel { position: fixed; right: 16px; bottom: 16px; background: #ffffff; color: #111827; border: 1px solid rgba(0,0,0,0.12); box-shadow: none; border-radius: 4px; padding: 12px 14px; max-width: 420px; pointer-events: none; }
+.agent-title { font-weight: 700; margin-bottom: 4px; }
+.agent-desc { font-size: 14px; opacity: 1; }
